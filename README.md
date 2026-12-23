@@ -20,7 +20,8 @@ node serve.ts
 ```
 
 Controls: ↑/W accelerate, ↓/S brake, ←→/AD steer, Shift drift (release for a
-boost), Space use item, Enter start/restart, M mute. Click MULAI BALAP to race.
+boost), Space use item, Enter start/restart, P/Esc pause (auto-pauses when
+the tab is hidden), M mute. Click MULAI BALAP to race.
 
 ---
 

@@ -21,24 +21,30 @@ const timeScale = clamp(parseFloat(params.get('speed') || '1') || 1, 0.25, 4);
 const track = buildTrack();
 const state = createRace(track);
 const audio = createAudio();
+let paused = false;
 let skyShift = 0;
 let hillShift = 0;
 let particles = [];
 
 const inputCtl = createInput(canvas, {
   onUseItem() {
-    if (useItem(state)) audio.play('click');
+    if (!paused && useItem(state)) audio.play('click');
   },
   onConfirm() {
     audio.unlock();
+    if (paused) { paused = false; return; }
     if (state.phase === 'cover' || state.phase === 'finish') beginRace();
   },
   onMute() { audio.toggleMute(); },
+  onPause() {
+    if (state.phase === 'race' || state.phase === 'countdown') paused = !paused;
+  },
   onRestart() {
     if (state.phase === 'race' || state.phase === 'finish') beginRace();
   },
   onClick(x, y) {
     audio.unlock();
+    if (paused) { paused = false; return; }
     const hit = (r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
     if (state.phase === 'cover' && hit(COVER_BUTTON)) beginRace();
     else if (state.phase === 'finish' && hit(FINISH_BUTTON)) beginRace();
@@ -47,10 +53,19 @@ const inputCtl = createInput(canvas, {
 });
 
 function beginRace() {
+  paused = false;
   audio.play('click');
   startCountdown(state);
   particles = [];
 }
+
+// Never lose a race to a stray tab switch: hiding the tab mid-race (or
+// mid-countdown) pauses; P / Esc / Enter / click resumes when ready.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && (state.phase === 'race' || state.phase === 'countdown')) {
+    paused = true;
+  }
+});
 
 // ---- Particles: drift sparks, boost trail, sand puffs, pickup bursts. ----
 function spawnParticle(p) {
@@ -188,6 +203,20 @@ function drawVignette() {
   ctx.fillRect(0, 0, 1280, 720);
 }
 
+function drawPaused() {
+  ctx.save();
+  ctx.fillStyle = 'rgba(16,8,34,0.62)';
+  ctx.fillRect(0, 0, 1280, 720);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd23f';
+  ctx.font = '900 84px system-ui, sans-serif';
+  ctx.fillText('JEDA', 640, 336);
+  ctx.fillStyle = '#fff3e0';
+  ctx.font = '700 30px system-ui, sans-serif';
+  ctx.fillText('Tekan P / Esc / Enter atau klik untuk lanjut', 640, 398);
+  ctx.restore();
+}
+
 function render() {
   ctx.save();
   if (state.shakeT > 0) {
@@ -231,12 +260,14 @@ function render() {
   }
   ctx.restore();
   drawVignette();
+  if (paused) drawPaused();
 }
 
 function publishSnapshot(curveAhead) {
   const p = state.player;
   window.SENJA = {
     phase: state.phase,
+    paused,
     lap: Math.min(state.lap, TOTAL_LAPS),
     totalLaps: TOTAL_LAPS,
     position: state.position,
@@ -368,6 +399,15 @@ if (shot) {
   function frame(now) {
     const dt = Math.min(0.05, (now - last) / 1000) * timeScale;
     last = now;
+    if (paused) {
+      // Frozen race: no physics, particles or clock advance, engine silent.
+      // `last` keeps tracking `now`, so resuming has no time jump.
+      audio.engine(0, false, false, false);
+      render();
+      publishSnapshot(curveAhead);
+      requestAnimationFrame(frame);
+      return;
+    }
     const steps = Math.max(1, Math.round(dt / (1 / 60)));
     const stepDt = dt / steps;
     for (let i = 0; i < steps; i++) {

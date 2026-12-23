@@ -1,5 +1,5 @@
-// input.js — keyboard driving (arrows/WASD, Shift drift, Space item) and
-// mouse clicks mapped into the 1280x720 stage for the menu buttons.
+// input.js — keyboard driving (arrows/WASD, Shift drift, Space item,
+// P/Esc pause) and mouse clicks mapped into the 1280x720 stage.
 
 export function createInput(canvas, handlers) {
   const keys = new Set();
@@ -24,6 +24,7 @@ export function createInput(canvas, handlers) {
     if (e.code === 'Enter') handlers.onConfirm();
     if (e.code === 'KeyM') handlers.onMute();
     if (e.code === 'KeyR') handlers.onRestart();
+    if (e.code === 'KeyP' || e.code === 'Escape') handlers.onPause();
   });
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
